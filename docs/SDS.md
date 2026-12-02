@@ -27,14 +27,17 @@ Các container được khai báo tại `docker-compose.yml`. Backend `backend/s
 | `frontend/src/pages/CartPage.jsx` | Giỏ/checkout |
 | `frontend/src/pages/OrdersPage.jsx` | Lịch sử đơn và QR của khách |
 | `frontend/src/pages/StaffTablesPage.jsx` | Sơ đồ bàn, phiên, order và thu tiền |
-| `frontend/src/pages/KitchenPage.jsx` | Hàng đợi bếp |
+| `frontend/src/pages/KitchenPage.jsx` | Hàng đợi theo từng dòng món: `/kitchen` Bếp, `/bar` Quầy nước, 10 giây cập nhật một lần |
 | `frontend/src/pages/OperationsPage.jsx` | Vận hành, báo cáo và tab CSDL NoSQL |
 | `backend/src/app.js` | Khai báo các nhóm API |
 | `backend/src/routes/auth.js` | JWT, bcrypt, đăng xuất Redis |
 | `backend/src/routes/admin.js` | API quản trị `/customers`, `/employees`, thống kê khách hàng; tạo/chỉnh nhân viên bằng bcrypt, bảo vệ quyền admin |
 | `backend/src/routes/catalog.js` | MongoDB + cache Redis |
 | `backend/src/routes/cart.js` / `services/cart.js` | Giỏ hàng Redis |
-| `backend/src/routes/orders.js` | Đơn khách, cập nhật đơn, đồng bộ graph |
+| `backend/src/routes/orders.js` | Đơn khách, cập nhật đơn, đồng bộ graph; phân luồng theo món, API chế biến từng dòng |
+| `backend/src/services/orderStations.js` | Snapshot Bếp/Quầy nước, phân loại legacy item và tính trạng thái tổng đơn |
+| `backend/src/services/salesReports.js` | Kỳ ngày/tháng/quý theo giờ Việt Nam, doanh thu từ `paidAt` và xuất CSV |
+| `frontend/src/components/ReportsDashboard.jsx` | Bộ lọc kỳ, biểu đồ, xuất file và chế độ in PDF |
 | `backend/src/routes/staff.js` | TableSession, Redis lock, order theo lượt |
 | `backend/src/routes/payments.js` | Phiếu thu tiền mặt/chuyển khoản |
 | `backend/src/routes/nosql.js` | API đọc số liệu ba DB cho quản lý |
