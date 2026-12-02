@@ -61,10 +61,18 @@ router.post('/', requireAuth, asyncHandler(async (req, res) => {
     diningTable ? DiningTable.updateOne({ _id: diningTable._id }, { status: 'occupied' }) : Promise.resolve(),
     clearCart(owner),
     recordOrderGraph(req.user, order),
-    notifyRoles(['admin', 'staff', ...new Set(items.map(item => item.station))], {
+    notifyRoles(['admin', 'staff'], {
       type: 'order', title: 'Có đơn hàng mới',
       message: `${order.orderCode} gồm ${items.length} món`, link: '/operations?tab=orders'
-    })
+    }),
+    ...[...new Set(items.map(item => item.station))].map(station =>
+      notifyRoles([station], {
+        type: 'order', title: 'Có món mới tại ' + (station === 'bar' ? 'Quầy nước' : 'Bếp'),
+        message: order.orderCode + ' gồm ' +
+          items.filter(item => item.station === station).length + ' món của bộ phận',
+        link: station === 'bar' ? '/bar' : '/kitchen'
+      })
+    )
   ]);
   res.status(201).json({ order });
 }));
