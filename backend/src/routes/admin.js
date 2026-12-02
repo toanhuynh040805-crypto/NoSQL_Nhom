@@ -55,7 +55,7 @@ router.get('/dashboard', requireRole('admin', 'staff', 'cashier'), asyncHandler(
   res.json({ users, foods, pendingOrders, today: today[0] || { revenue: 0, orders: 0 }, tables, reservations });
 }));
 
-router.get('/orders', requireRole('admin', 'staff', 'kitchen', 'cashier'), asyncHandler(async (req, res) => {
+router.get('/orders', requireRole('admin', 'staff', 'kitchen', 'bar', 'cashier'), asyncHandler(async (req, res) => {
   const filter = req.query.status && req.query.status !== 'all' ? { status: req.query.status } : {};
   const orders = await Order.find(filter).populate('customer', 'fullName email phone').sort({ createdAt: -1 }).limit(200).lean();
   res.json({ orders });
@@ -134,8 +134,8 @@ router.post('/foods/:id/image', requireRole('admin'), asyncHandler(async (req, r
 }));
 
 
-const employeeRoles = ['admin', 'staff', 'kitchen', 'cashier'];
-const employeeRoleSchema = z.enum(['admin', 'staff', 'kitchen', 'cashier']);
+const employeeRoles = ['admin', 'staff', 'kitchen', 'bar', 'cashier'];
+const employeeRoleSchema = z.enum(['admin', 'staff', 'kitchen', 'bar', 'cashier']);
 const publicDirectoryFields = 'fullName email phone role isActive loyaltyPoints createdAt updatedAt';
 const staffFields = 'fullName email phone role isActive createdAt updatedAt';
 const staffCreateSchema = z.strictObject({
@@ -292,7 +292,7 @@ router.get('/users', requireRole('admin'), asyncHandler(async (req, res) => {
 // Backward-compatible legacy endpoint, with account-type boundaries enforced.
 router.patch('/users/:id', requireRole('admin'), asyncHandler(async (req, res) => {
   const body = z.strictObject({
-    role: z.enum(['customer', 'admin', 'staff', 'kitchen', 'cashier']).optional(),
+    role: z.enum(['customer', 'admin', 'staff', 'kitchen', 'bar', 'cashier']).optional(),
     isActive: z.boolean().optional()
   }).parse(req.body);
   if (!Object.keys(body).length) throw new AppError(400, 'Chưa chọn thông tin cần cập nhật');
