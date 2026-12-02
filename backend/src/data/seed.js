@@ -50,7 +50,8 @@ async function seed() {
     { fullName: 'Nhân viên thu ngân', email: 'thungan@quanan.vn', phone: '0904444555', passwordHash, role: 'cashier' },
     { fullName: 'Khách hàng demo', email: 'khach@quanan.vn', phone: '0988123456', passwordHash, role: 'customer' },
     { fullName: 'Nguyễn Văn An', email: 'an@quanan.vn', phone: '0912345678', passwordHash, role: 'customer' },
-    { fullName: 'Trần Thị Bình', email: 'binh@quanan.vn', phone: '0977654321', passwordHash, role: 'customer' }
+    { fullName: 'Trần Thị Bình', email: 'binh@quanan.vn', phone: '0977654321', passwordHash, role: 'customer' },
+    { fullName: 'Nhân viên quầy nước', email: 'quaynuoc@quanan.vn', phone: '0905555666', passwordHash, role: 'bar' }
   ]);
 
   const tables = await DiningTable.insertMany([

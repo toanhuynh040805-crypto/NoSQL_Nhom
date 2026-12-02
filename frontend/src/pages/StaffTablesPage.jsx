@@ -271,8 +271,10 @@ export default function StaffTablesPage() {
                 <div className="staff-ticket-head"><b>{order.orderCode}</b><small>{new Date(order.createdAt).toLocaleTimeString('vi-VN')}</small></div>
                 <span className={'staff-state ' + order.status}>{orderText[order.status] || order.status}</span>
                 <ul>{order.items.map((item, index) => <li key={index} className="staff-existing-item">
-                  <span>{item.quantity}× {item.name}{item.note && <em> · {item.note}</em>}</span>
-                  {order.status === 'confirmed' && canServe && isOwner && sessionData.session.paymentState !== 'paid' && <span className="staff-item-edit">
+                  <span>{item.quantity}× {item.name}{item.station === 'bar' ? ' · Quầy nước' : ' · Bếp'}{item.note && <em> · {item.note}</em>}</span>
+                  {['confirmed', 'preparing'].includes(order.status) &&
+                    (item.prepStatus || (order.status === 'confirmed' ? 'confirmed' : 'preparing')) === 'confirmed' &&
+                    canServe && isOwner && sessionData.session.paymentState !== 'paid' && <span className="staff-item-edit">
                     <button title="Giảm số lượng (0 = hủy món)" disabled={busy} onClick={() => changeQuantity(order._id, index, item.quantity - 1)}><Minus size={12}/></button>
                     <button title="Tăng số lượng" disabled={busy || item.quantity >= 99} onClick={() => changeQuantity(order._id, index, item.quantity + 1)}><Plus size={12}/></button>
                   </span>}
