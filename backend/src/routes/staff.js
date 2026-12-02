@@ -192,14 +192,14 @@ router.post('/sessions/:id/orders', requireRole('admin', 'staff'), asyncHandler(
 
   const availableFoods = await Food.find({
     _id: { $in: body.items.map(i => i.foodId) }, isAvailable: true
-  }).populate('category', 'type').lean();
+  }).populate('category', 'type slug').lean();
   const foodById = new Map(availableFoods.map(food => [String(food._id), food]));
   const items = body.items.map(item => {
     const food = foodById.get(item.foodId);
     if (!food) throw new AppError(409, 'Một món đã hết hoặc không còn phục vụ');
     return {
       food: food._id, name: food.name, price: food.price, quantity: item.quantity,
-      note: item.note, station: stationFromCategory(food.category?.type), prepStatus: 'confirmed'
+      note: item.note, station: stationFromCategory(food.category?.type, food.category?.slug), prepStatus: 'confirmed'
     };
   });
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
