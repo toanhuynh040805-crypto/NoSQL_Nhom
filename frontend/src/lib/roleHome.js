@@ -6,6 +6,8 @@ export function getHomePath(role) {
       return '/staff/tables';
     case 'kitchen':
       return '/kitchen';
+    case 'bar':
+      return '/bar';
     case 'admin':
       return '/operations';
     default:

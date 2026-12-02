@@ -10,7 +10,7 @@ import EmployeeManagement from '../components/EmployeeManagement.jsx';
 const orderLabels = { pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', preparing: 'Đang chế biến', ready: 'Sẵn sàng', completed: 'Hoàn thành', cancelled: 'Đã hủy' };
 const reservationLabels = { pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', seated: 'Đã nhận bàn', completed: 'Hoàn thành', cancelled: 'Đã hủy', 'no-show': 'Không đến' };
 const tableLabels = { available: 'Trống', occupied: 'Đang phục vụ', reserved: 'Đã đặt', cleaning: 'Đang dọn', inactive: 'Ngừng sử dụng' };
-const roleLabels = { customer: 'Khách hàng', admin: 'Quản trị', staff: 'Phục vụ', kitchen: 'Bếp', cashier: 'Thu ngân' };
+const roleLabels = { customer: 'Khách hàng', admin: 'Quản trị', staff: 'Phục vụ', kitchen: 'Bếp', bar: 'Quầy nước', cashier: 'Thu ngân' };
 
 const tabConfig = [
   ['overview', 'Tổng quan', LayoutDashboard, ['admin', 'staff', 'cashier']],

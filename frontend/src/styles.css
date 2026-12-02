@@ -218,3 +218,6 @@ footer{height:76px;border-top:1px solid var(--line);display:flex;align-items:cen
 .directory-hint{color:#8c7c6b;font-size:11px;line-height:1.6}
 .directory-editor-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
 @media(max-width:750px){.directory-stats{grid-template-columns:1fr}.directory-form-grid{grid-template-columns:1fr}.directory-toolbar>*{width:100%}.directory-toolbar .compact-button{justify-content:center}}
+
+.station-note{margin:12px 0 20px;color:#786856;background:#fff9ee;border:1px solid #ede0c8;padding:11px 15px;border-radius:11px;font-size:13px}
+.station-empty{font-size:12px;color:#9a8a75;text-align:center;padding:15px 6px}
