@@ -227,10 +227,19 @@ router.post('/sessions/:id/orders', requireRole('admin', 'staff'), asyncHandler(
   await Promise.allSettled([
     ...items.map(item => Food.updateOne({ _id: item.food }, { $inc: { soldCount: item.quantity } })),
     ...items.map(item => redis.zIncrBy('leaderboard:foods', item.quantity, String(item.food))),
-    notifyRoles(['admin', ...new Set(items.map(item => item.station))], {
+    ...[...new Set(items.map(item => item.station))].map(station =>
+      notifyRoles([station], {
+        type: 'order', title: 'Bàn ' + session.tableNumber + ' có món mới',
+        message: 'Đơn ' + order.orderCode + ' chuyển ' +
+          items.filter(item => item.station === station).length + ' món đến ' +
+          (station === 'bar' ? 'Quầy nước' : 'Bếp'),
+        link: station === 'bar' ? '/bar' : '/kitchen'
+      })
+    ),
+    notifyRoles(['admin'], {
       type: 'order', title: 'Bàn ' + session.tableNumber + ' vừa gọi món',
       message: 'Đơn ' + order.orderCode + ' có ' + items.length + ' dòng món',
-      link: items.every(item => item.station === 'bar') ? '/bar' : '/kitchen'
+      link: '/operations?tab=orders'
     })
   ]);
   res.status(201).json({ order });
