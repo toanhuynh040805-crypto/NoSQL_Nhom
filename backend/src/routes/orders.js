@@ -13,6 +13,7 @@ import { cartOwner, clearCart, readCart } from '../services/cart.js';
 import { recordOrderGraph } from '../services/graph.js';
 import { notifyRoles, notifyUser } from '../services/notifications.js';
 import { calculatePromotion } from '../services/promotions.js';
+import { stationFromCategory, initializeItemStations, progressFromItems, stationAuthorized } from '../services/orderStations.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = Router();
@@ -35,12 +36,13 @@ router.post('/', requireAuth, asyncHandler(async (req, res) => {
   const cart = await readCart(owner);
   if (!cart.length) throw new AppError(400, 'Giỏ hàng đang trống');
 
-  const foods = await Food.find({ _id: { $in: cart.map(item => item.foodId) }, isAvailable: true });
+  const foods = await Food.find({ _id: { $in: cart.map(item => item.foodId) }, isAvailable: true }).populate('category', 'type');
   const foodMap = new Map(foods.map(food => [food.id, food]));
   const items = cart.map(cartItem => {
     const food = foodMap.get(cartItem.foodId);
     if (!food) throw new AppError(409, `Món ${cartItem.name} không còn phục vụ`);
-    return { food: food._id, name: food.name, price: food.price, quantity: cartItem.quantity, note: cartItem.note };
+    return { food: food._id, name: food.name, price: food.price, quantity: cartItem.quantity,
+      note: cartItem.note, station: stationFromCategory(food.category?.type), prepStatus: 'confirmed' };
   });
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const { promotion, discountAmount } = await calculatePromotion(body.promotionCode, subtotal);
@@ -59,7 +61,7 @@ router.post('/', requireAuth, asyncHandler(async (req, res) => {
     diningTable ? DiningTable.updateOne({ _id: diningTable._id }, { status: 'occupied' }) : Promise.resolve(),
     clearCart(owner),
     recordOrderGraph(req.user, order),
-    notifyRoles(['admin', 'staff', 'kitchen'], {
+    notifyRoles(['admin', 'staff', ...new Set(items.map(item => item.station))], {
       type: 'order', title: 'Có đơn hàng mới',
       message: `${order.orderCode} gồm ${items.length} món`, link: '/operations?tab=orders'
     })
@@ -72,12 +74,27 @@ router.get('/mine', requireAuth, asyncHandler(async (req, res) => {
   res.json({ orders });
 }));
 
-router.get('/queue', requireAuth, requireRole('admin', 'staff', 'kitchen', 'cashier'), asyncHandler(async (req, res) => {
-  const filter = req.query.status && req.query.status !== 'all'
+router.get('/queue', requireAuth, requireRole('admin', 'staff', 'kitchen', 'bar', 'cashier'), asyncHandler(async (req, res) => {
+  const stationRequest = z.enum(['kitchen', 'bar']).optional().parse(req.query.station);
+  const station = ['kitchen', 'bar'].includes(req.user.role) ? req.user.role : stationRequest;
+  if (stationRequest && ['kitchen', 'bar'].includes(req.user.role) && stationRequest !== req.user.role) {
+    throw new AppError(403, 'Bạn không được truy cập các món của bộ phận khác');
+  }
+  const status = req.query.status && req.query.status !== 'all'
     ? { status: req.query.status }
-    : { status: { $in: ['pending', 'confirmed', 'preparing', 'ready'] } };
-  const orders = await Order.find(filter).populate('customer', 'fullName phone email').sort({ createdAt: 1 }).limit(200).lean();
-  res.json({ orders });
+    : { status: { $in: ['confirmed', 'preparing', 'ready'] } };
+  // Pending customer orders are not dispatched until staff confirms them.
+  const orders = await Order.find(status)
+    .populate('customer', 'fullName phone email').sort({ createdAt: 1 }).limit(250).lean();
+  const classified = await Promise.all(orders.map(order => initializeItemStations(order)));
+  res.json({
+    station: station || 'all',
+    orders: classified.map(order => ({
+      ...order,
+      items: order.items.map((item, index) => ({ ...item, index }))
+        .filter(item => !station || item.station === station)
+    })).filter(order => order.items.length)
+  });
 }));
 
 router.patch('/:id/cancel', requireAuth, asyncHandler(async (req, res) => {
@@ -105,7 +122,40 @@ router.patch('/:id/cancel', requireAuth, asyncHandler(async (req, res) => {
   res.json({ order });
 }));
 
-router.patch('/:id/status', requireAuth, requireRole('admin', 'staff', 'kitchen', 'cashier'), asyncHandler(async (req, res) => {
+// A station can advance only its own ticket lines. Mixed food+drink orders are
+// shared by Kitchen and Bar without showing the other's items.
+router.patch('/:id/items/:index/status', requireAuth, requireRole('admin', 'kitchen', 'bar'), asyncHandler(async (req, res) => {
+  const { status } = z.object({ status: z.enum(['preparing', 'ready']) }).parse(req.body);
+  const index = z.coerce.number().int().min(0).parse(req.params.index);
+  const order = await Order.findById(req.params.id);
+  if (!order) throw new AppError(404, 'Không tìm thấy đơn hàng');
+  if (['pending', 'completed', 'cancelled'].includes(order.status)) {
+    throw new AppError(409, 'Đơn chưa được xác nhận hoặc đã kết thúc');
+  }
+  await initializeItemStations(order);
+  const item = order.items[index];
+  if (!item) throw new AppError(404, 'Không tìm thấy dòng món');
+  if (!stationAuthorized(req.user.role, item.station)) {
+    throw new AppError(403, 'Món này thuộc bộ phận khác');
+  }
+  const next = item.prepStatus === 'confirmed' ? 'preparing' :
+    item.prepStatus === 'preparing' ? 'ready' : null;
+  if (!next || next !== status) throw new AppError(409, 'Trạng thái món đã thay đổi hoặc chuyển không đúng thứ tự');
+  item.prepStatus = status;
+  const previousStatus = order.status;
+  order.status = progressFromItems(order.items);
+  if (previousStatus !== order.status) order.statusHistory.push({ status: order.status, changedAt: new Date() });
+  try { await order.save(); }
+  catch (error) {
+    if (error.name === 'VersionError') throw new AppError(409, 'Có người vừa cập nhật đơn, hãy tải lại');
+    throw error;
+  }
+  res.json({ order, station: item.station, itemIndex: index });
+}));
+
+// Compatibility for food-only / drink-only tickets. A mixed order must be
+// prepared line by line, not advanced as one whole kitchen ticket.
+router.patch('/:id/status', requireAuth, requireRole('admin', 'staff', 'kitchen', 'bar', 'cashier'), asyncHandler(async (req, res) => {
   const { status } = z.object({
     status: z.enum(['confirmed', 'preparing', 'ready', 'completed', 'cancelled'])
   }).parse(req.body);
@@ -115,16 +165,44 @@ router.patch('/:id/status', requireAuth, requireRole('admin', 'staff', 'kitchen'
   if (status === 'cancelled' && order.paymentStatus === 'paid') {
     throw new AppError(409, 'Đơn đã thanh toán, phải xử lý hoàn tiền trước');
   }
-  const allowedByRole = {
-    kitchen: ['preparing', 'ready'],
-    cashier: ['completed', 'cancelled'],
-    staff: ['confirmed', 'preparing', 'ready', 'completed', 'cancelled'],
-    admin: ['confirmed', 'preparing', 'ready', 'completed', 'cancelled']
-  };
-  if (!allowedByRole[req.user.role]?.includes(status)) throw new AppError(403, 'Vai trò không được cập nhật trạng thái này');
+  const role = req.user.role;
+  await initializeItemStations(order);
+  if (status === 'confirmed') {
+    if (!['staff', 'admin'].includes(role)) throw new AppError(403, 'Chỉ phục vụ hoặc quản lý được xác nhận đơn');
+    if (order.status !== 'pending') throw new AppError(409, 'Đơn đã được xác nhận');
+  } else if (status === 'preparing' || status === 'ready') {
+    if (!['kitchen', 'bar', 'admin'].includes(role)) {
+      throw new AppError(403, 'Trạng thái chế biến do Bếp hoặc Quầy nước cập nhật');
+    }
+    const station = order.items[0]?.station;
+    if (!station || !order.items.every(item => item.station === station)) {
+      throw new AppError(409, 'Đơn có món ở nhiều bộ phận, hãy cập nhật từng dòng món');
+    }
+    if (!stationAuthorized(role, station)) throw new AppError(403, 'Đơn thuộc bộ phận khác');
+    if (status === 'preparing' && (order.status !== 'confirmed' ||
+      !order.items.every(item => item.prepStatus === 'confirmed'))) {
+      throw new AppError(409, 'Chỉ bắt đầu khi tất cả món đang chờ chế biến');
+    }
+    if (status === 'ready' && (order.status !== 'preparing' ||
+      !order.items.every(item => item.prepStatus === 'preparing'))) {
+      throw new AppError(409, 'Chỉ báo sẵn sàng khi tất cả món đã bắt đầu chế biến');
+    }
+    for (const item of order.items) item.prepStatus = status;
+  } else if (status === 'completed') {
+    if (!['staff', 'admin', 'cashier'].includes(role)) throw new AppError(403, 'Bộ phận chế biến không được xác nhận đã phục vụ');
+    if (order.status !== 'ready' || !order.items.every(item => item.prepStatus === 'ready')) {
+      throw new AppError(409, 'Chỉ được hoàn tất sau khi Bếp và Quầy nước đã sẵn sàng toàn bộ món');
+    }
+  } else {
+    if (!['staff', 'admin', 'cashier'].includes(role)) throw new AppError(403, 'Bộ phận chế biến không được hủy đơn');
+  }
   order.status = status;
   order.statusHistory.push({ status, changedAt: new Date() });
-  await order.save();
+  try { await order.save(); }
+  catch (error) {
+    if (error.name === 'VersionError') throw new AppError(409, 'Đơn vừa được cập nhật, vui lòng tải lại');
+    throw error;
+  }
   if (['completed', 'cancelled'].includes(status) && order.tableNumber && !order.tableSession) {
     const hasSession = await TableSession.exists({ tableNumber: order.tableNumber, status: 'active' });
     const hasOtherOrders = await Order.exists({
