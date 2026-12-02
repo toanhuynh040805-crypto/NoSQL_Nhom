@@ -6,6 +6,7 @@ import { api, money } from '../lib/api.js';
 import PaymentDialog from '../components/PaymentDialog.jsx';
 import CustomerManagement from '../components/CustomerManagement.jsx';
 import EmployeeManagement from '../components/EmployeeManagement.jsx';
+import ReportsDashboard from '../components/ReportsDashboard.jsx';
 
 const orderLabels = { pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', preparing: 'Đang chế biến', ready: 'Sẵn sàng', completed: 'Hoàn thành', cancelled: 'Đã hủy' };
 const reservationLabels = { pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', seated: 'Đã nhận bàn', completed: 'Hoàn thành', cancelled: 'Đã hủy', 'no-show': 'Không đến' };
@@ -57,7 +58,7 @@ export default function OperationsPage() {
       if (activeTab === 'customers') setData(await api('/api/admin/customers'));
       if (activeTab === 'employees') setData(await api('/api/admin/employees'));
       if (activeTab === 'promotions') setData(await api('/api/promotions'));
-      if (activeTab === 'reports') setData(await api('/api/admin/reports'));
+      if (activeTab === 'reports') setData({ refreshedAt: Date.now() });
       if (activeTab === 'nosql') setData(await api('/api/nosql/overview'));
     } catch (error) { notify(error.message); } finally { setLoading(false); }
   };
@@ -89,7 +90,7 @@ function TabContent({ tab, data, user, action }) {
   if (tab === 'customers') return <CustomerManagement data={data} action={action}/>;
   if (tab === 'employees') return <EmployeeManagement data={data} user={user} action={action}/>;
   if (tab === 'promotions') return <Promotions data={data} action={action}/>;
-  if (tab === 'reports') return <Reports data={data}/>;
+  if (tab === 'reports') return <ReportsDashboard refreshKey={data.refreshedAt}/>;
   if (tab === 'nosql') return <NoSQLOverview data={data}/>;
 }
 
@@ -141,10 +142,6 @@ function CategoryManagement({ data, action }) {
 function Promotions({ data, action }) {
   const add = () => { const name = prompt('Tên chương trình:'); const code = prompt('Mã khuyến mãi:'); if (!name || !code) return; const discountValue = Number(prompt('Phần trăm giảm:', '10')); const minOrderValue = Number(prompt('Giá trị đơn tối thiểu:', '200000')); const startAt = new Date().toISOString(); const endAt = new Date(Date.now() + 30 * 86400000).toISOString(); action(() => api('/api/promotions', { method: 'POST', body: JSON.stringify({ name, code, discountType: 'percent', discountValue, minOrderValue, startAt, endAt, description: '', isActive: true }) }), 'Đã tạo khuyến mãi'); };
   return <><div className="toolbar"><button className="primary-button compact-button" onClick={add}>+ Tạo khuyến mãi</button></div><div className="simple-card-list">{(data.promotions || []).map(item => <article key={item._id}><Percent/><div><h3>{item.name} · {item.code}</h3><p>{item.discountType === 'percent' ? `Giảm ${item.discountValue}%` : `Giảm ${money(item.discountValue)}`} · Đơn từ {money(item.minOrderValue)}</p></div><button className="table-action" onClick={() => action(() => api(`/api/promotions/${item._id}`, { method: 'PUT', body: JSON.stringify({ isActive: !item.isActive }) }), 'Đã cập nhật khuyến mãi')}>{item.isActive ? 'Đang bật' : 'Đã tắt'}</button></article>)}</div></>;
-}
-
-function Reports({ data }) {
-  return <><div className="stat-grid operations-stats"><div><BarChart3/><span>Doanh thu</span><strong>{money(data.summary?.revenue || 0)}</strong></div><div><ClipboardList/><span>Số đơn</span><strong>{data.summary?.orders || 0}</strong></div><div><Utensils/><span>Trung bình/đơn</span><strong>{money(data.summary?.averageOrder || 0)}</strong></div></div><div className="report-grid"><div className="admin-table-wrap"><h2>Món bán chạy</h2><table><thead><tr><th>Món</th><th>Số lượng</th><th>Doanh thu</th></tr></thead><tbody>{(data.topFoods || []).map(item => <tr key={item._id}><td>{item.name}</td><td>{item.quantity}</td><td>{money(item.revenue)}</td></tr>)}</tbody></table></div><div className="admin-table-wrap"><h2>Doanh thu theo ngày</h2><table><thead><tr><th>Ngày</th><th>Đơn</th><th>Doanh thu</th></tr></thead><tbody>{(data.daily || []).map(item => <tr key={item._id}><td>{item._id}</td><td>{item.orders}</td><td>{money(item.revenue)}</td></tr>)}</tbody></table></div></div></>;
 }
 
 
