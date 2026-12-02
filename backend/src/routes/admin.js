@@ -15,6 +15,7 @@ import { DiningTable } from '../models/DiningTable.js';
 import { Reservation } from '../models/Reservation.js';
 import { clearMenuCache } from '../services/cache.js';
 import { selectSalesPeriod, paidOrderStages, buildSalesReport, writeSalesCsv } from '../services/salesReports.js';
+import { syncCategoryGraph } from '../services/graph.js';
 import { slugify } from '../utils/slug.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
@@ -61,28 +62,88 @@ router.get('/orders', requireRole('admin', 'staff', 'kitchen', 'bar', 'cashier')
   res.json({ orders });
 }));
 
+const categorySchema = z.strictObject({
+  name: z.string().trim().min(2).max(80),
+  type: z.enum(['food', 'drink']),
+  description: z.string().trim().max(300)
+});
+
+const categoryNameTaken = async (name, exceptId = null) => {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const query = { name: { $regex: '^' + escaped + '$', $options: 'i' } };
+  if (exceptId) query._id = { $ne: exceptId };
+  return Boolean(await Category.exists(query));
+};
+
+async function mirrorCategoryToNeo4j(category) {
+  try {
+    await syncCategoryGraph({ id: String(category._id), name: category.name, type: category.type });
+    return true;
+  } catch (error) {
+    // MongoDB is the source of truth. Do not roll back a valid change to the
+    // menu solely because the supplementary recommendation graph is offline.
+    console.warn('[categories] Neo4j category sync deferred:', error.message);
+    return false;
+  }
+}
+
 router.post('/categories', requireRole('admin'), asyncHandler(async (req, res) => {
-  const body = z.object({
-    name: z.string().trim().min(2).max(80),
-    type: z.enum(['food', 'drink']).default('food'),
-    description: z.string().trim().max(300).default('')
-  }).parse(req.body);
-  const category = await Category.create({ ...body, slug: slugify(body.name) });
+  const body = categorySchema.parse(req.body);
+  const slug = slugify(body.name);
+  if (!slug) throw new AppError(400, 'Tên danh mục cần chứa chữ hoặc số');
+  if (await categoryNameTaken(body.name) || await Category.exists({ slug })) {
+    throw new AppError(409, 'Tên hoặc mã danh mục đã tồn tại');
+  }
+  let category;
+  try {
+    category = await Category.create({ ...body, slug });
+  } catch (error) {
+    if (error.code === 11000) throw new AppError(409, 'Tên hoặc mã danh mục đã tồn tại');
+    throw error;
+  }
   await clearMenuCache();
-  res.status(201).json({ category });
+  const graphSynced = await mirrorCategoryToNeo4j(category);
+  res.status(201).json({ category, graphSynced });
 }));
 
 router.put('/categories/:id', requireRole('admin'), asyncHandler(async (req, res) => {
-  const body = z.object({
-    name: z.string().trim().min(2).max(80).optional(),
-    type: z.enum(['food', 'drink']).optional(),
-    description: z.string().trim().max(300).optional()
-  }).parse(req.body);
-  if (body.name) body.slug = slugify(body.name);
-  const category = await Category.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true });
-  if (!category) throw new AppError(404, 'Không tìm thấy danh mục');
+  const id = req.params.id;
+  if (!isValidObjectId(id)) throw new AppError(400, 'Mã danh mục không hợp lệ');
+  const body = categorySchema.partial().parse(req.body);
+  if (!Object.keys(body).length) throw new AppError(400, 'Chưa nhập thông tin chỉnh sửa');
+  const previous = await Category.findById(id);
+  if (!previous) throw new AppError(404, 'Không tìm thấy danh mục');
+  if (body.name && await categoryNameTaken(body.name, previous._id)) {
+    throw new AppError(409, 'Tên danh mục đã tồn tại');
+  }
+
+  if (body.type && body.type !== previous.type) {
+    if (['nuoc-giai-khat', 'bia'].includes(previous.slug) && body.type !== 'drink') {
+      throw new AppError(409, 'Nhóm nước giải khát và bia phải thuộc Quầy nước. Hãy tạo danh mục món ăn riêng nếu cần');
+    }
+    const foodIds = await Food.distinct('_id', { category: previous._id });
+    if (foodIds.length && await Order.exists({
+      status: { $in: ['pending', 'confirmed', 'preparing', 'ready'] },
+      'items.food': { $in: foodIds }
+    })) {
+      throw new AppError(409, 'Danh mục đang có món thuộc đơn chưa phục vụ xong. Hãy hoàn tất các đơn trước khi đổi bộ phận xử lý');
+    }
+  }
+
+  // Never rewrite category.slug when the display name is edited. KLCN menu
+  // imports, routing of legacy drinks, Food references and Neo4j IDs remain stable.
+  let category;
+  try {
+    category = await Category.findByIdAndUpdate(
+      id, { $set: body }, { new: true, runValidators: true }
+    );
+  } catch (error) {
+    if (error.code === 11000) throw new AppError(409, 'Tên danh mục đã tồn tại');
+    throw error;
+  }
   await clearMenuCache();
-  res.json({ category });
+  const graphSynced = await mirrorCategoryToNeo4j(category);
+  res.json({ category, graphSynced });
 }));
 
 router.delete('/categories/:id', requireRole('admin'), asyncHandler(async (req, res) => {

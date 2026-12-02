@@ -36,6 +36,13 @@ export async function syncCatalogGraph(categories, foods) {
   }
 }
 
+// Keep the recommendation graph's category labels in sync without touching
+// product relations. MongoDB keeps the authoritative category/type values.
+export async function syncCategoryGraph({ id, name, type }) {
+  await run('MERGE (c:Category {id: $id}) SET c.name = $name, c.type = $type',
+    { id, name, type });
+}
+
 export async function recordOrderGraph(user, order) {
   for (const item of order.items) {
     await run(`
