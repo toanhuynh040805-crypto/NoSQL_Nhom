@@ -78,6 +78,9 @@ router.get('/sessions/:id', asyncHandler(async (req, res) => {
     Order.find({ tableSession: session._id }).sort({ createdAt: 1 }).lean(),
     getLock(String(session._id))
   ]);
+  // Legacy tickets lacked per-item department metadata. Classify on read
+  // so the waiter sees the same Bếp/Quầy nước labels as the production queues.
+  await Promise.all(orders.map(order => initializeItemStations(order)));
   res.json({
     session, orders, lock,
     subtotal: orders.filter(o => o.status !== 'cancelled').reduce((sum, o) => sum + o.totalAmount, 0),
