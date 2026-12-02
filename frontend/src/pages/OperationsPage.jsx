@@ -7,6 +7,7 @@ import PaymentDialog from '../components/PaymentDialog.jsx';
 import CustomerManagement from '../components/CustomerManagement.jsx';
 import EmployeeManagement from '../components/EmployeeManagement.jsx';
 import ReportsDashboard from '../components/ReportsDashboard.jsx';
+import CategoryManagement from '../components/CategoryManagement.jsx';
 
 const orderLabels = { pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', preparing: 'Đang chế biến', ready: 'Sẵn sàng', completed: 'Hoàn thành', cancelled: 'Đã hủy' };
 const reservationLabels = { pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', seated: 'Đã nhận bàn', completed: 'Hoàn thành', cancelled: 'Đã hủy', 'no-show': 'Không đến' };
@@ -131,11 +132,6 @@ function MenuManagement({ data, action }) {
   const editPrice = food => { const price = Number(prompt(`Giá mới cho ${food.name}:`, food.price)); if (!Number.isFinite(price)) return; action(() => api(`/api/admin/foods/${food._id}`, { method: 'PUT', body: JSON.stringify({ price }) }), 'Đã cập nhật giá'); };
   const uploadImage = (food, file) => { if (!file) return; const reader = new FileReader(); reader.onload = () => action(() => api(`/api/admin/foods/${food._id}/image`, { method: 'POST', body: JSON.stringify({ dataUrl: reader.result }) }), 'Đã cập nhật ảnh món'); reader.readAsDataURL(file); };
   return <><div className="toolbar"><button className="primary-button compact-button" onClick={add}>+ Thêm món</button></div><div className="admin-table-wrap"><table><thead><tr><th>Món</th><th>Danh mục</th><th>Giá</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{(data.foods || []).map(food => <tr key={food._id}><td><div className="food-cell"><img src={food.imageUrl || '/placeholder-food.svg'}/><b>{food.name}</b></div></td><td>{food.category?.name}</td><td>{money(food.price)}</td><td><span className={`status ${food.isAvailable ? 'completed' : 'cancelled'}`}>{food.isAvailable ? 'Đang bán' : 'Ngừng bán'}</span></td><td><button className="table-action" onClick={() => editPrice(food)}>Sửa giá</button><label className="table-action file-action">Đổi ảnh<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => uploadImage(food, e.target.files?.[0])}/></label><button className="table-action" onClick={() => action(() => api(`/api/admin/foods/${food._id}`, { method: 'PUT', body: JSON.stringify({ isAvailable: !food.isAvailable }) }), 'Đã cập nhật món')}>{food.isAvailable ? 'Ngừng bán' : 'Mở bán'}</button></td></tr>)}</tbody></table></div></>;
-}
-
-function CategoryManagement({ data, action }) {
-  const add = () => { const name = prompt('Tên danh mục:'); if (!name) return; const type = confirm('Nhấn OK nếu là đồ uống, Cancel nếu là món ăn') ? 'drink' : 'food'; action(() => api('/api/admin/categories', { method: 'POST', body: JSON.stringify({ name, type, description: '' }) }), 'Đã thêm danh mục'); };
-  return <><div className="toolbar"><button className="primary-button compact-button" onClick={add}>+ Thêm danh mục</button></div><div className="simple-card-list">{(data.categories || []).map(item => <article key={item._id}><Tags/><div><h3>{item.name}</h3><p>{item.description}</p></div><span>{item.type === 'drink' ? 'Đồ uống' : 'Món ăn'}</span></article>)}</div></>;
 }
 
 
