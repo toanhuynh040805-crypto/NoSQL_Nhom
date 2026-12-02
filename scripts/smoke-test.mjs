@@ -214,4 +214,80 @@ const afterWire = (await request('GET', '/api/orders/mine', ut)).orders
   .find(order => order._id === takeaway.order._id);
 assert.equal(afterWire.paymentStatus, 'paid');
 assert.equal(afterWire.paymentMethod, 'bank-transfer');
+
+const bar = await login('quaynuoc@quanan.vn');
+assert.equal(bar.user.role, 'bar');
+await request('GET', '/api/orders/queue?station=kitchen', bar.token, undefined, 403);
+const drink = menu.foods.find(food => food.category?.type === 'drink');
+const food = menu.foods.find(food => food.category?.type === 'food');
+assert.ok(drink && food, 'need food and drink categories');
+
+const mixOpen = await request('POST', '/api/staff/tables/' + table._id + '/open', st, {
+  guestCount: 2
+}, 201);
+const mixSession = mixOpen.session._id;
+const mixOrder = await request('POST', '/api/staff/sessions/' + mixSession + '/orders', st, {
+  items: [{ foodId: food._id, quantity: 1 }, { foodId: drink._id, quantity: 1 }],
+  clientRequestId: randomUUID(), priority: 'normal'
+}, 201);
+const mixId = mixOrder.order._id;
+const kitchenLine = mixOrder.order.items.findIndex(item => item.station === 'kitchen');
+const barLine = mixOrder.order.items.findIndex(item => item.station === 'bar');
+assert.equal(kitchenLine, 0);
+assert.equal(barLine, 1);
+const kitchenQueue = await request('GET', '/api/orders/queue?station=kitchen', kt);
+const drinkQueue = await request('GET', '/api/orders/queue?station=bar', bar.token);
+const kitchenTicket = kitchenQueue.orders.find(order => order._id === mixId);
+const barTicket = drinkQueue.orders.find(order => order._id === mixId);
+assert.equal(kitchenTicket.items.length, 1);
+assert.equal(kitchenTicket.items[0].station, 'kitchen');
+assert.equal(barTicket.items.length, 1);
+assert.equal(barTicket.items[0].station, 'bar');
+await request('PATCH', '/api/orders/' + mixId + '/status', kt, { status: 'preparing' }, 409);
+await request('PATCH', '/api/orders/' + mixId + '/items/' + barLine + '/status', kt, { status: 'preparing' }, 403);
+await request('PATCH', '/api/orders/' + mixId + '/items/' + kitchenLine + '/status', bar.token, { status: 'preparing' }, 403);
+await request('PATCH', '/api/orders/' + mixId + '/status', st, { status: 'completed' }, 409);
+await request('PATCH', '/api/orders/' + mixId + '/items/' + barLine + '/status', bar.token, { status: 'preparing' });
+const editFoodBeforeKitchen = await request('PATCH', '/api/staff/orders/' + mixId + '/items/' + kitchenLine, st, {
+  quantity: 2
+});
+assert.equal(editFoodBeforeKitchen.order.items[kitchenLine].quantity, 2);
+await request('PATCH', '/api/orders/' + mixId + '/items/' + kitchenLine + '/status', kt, { status: 'preparing' });
+await request('PATCH', '/api/staff/orders/' + mixId + '/items/' + kitchenLine, st, { quantity: 3 }, 409);
+await request('PATCH', '/api/orders/' + mixId + '/items/' + kitchenLine + '/status', kt, { status: 'ready' });
+await request('PATCH', '/api/orders/' + mixId + '/status', st, { status: 'completed' }, 409);
+await request('PATCH', '/api/orders/' + mixId + '/items/' + barLine + '/status', bar.token, { status: 'ready' });
+const allReady = await request('GET', '/api/staff/sessions/' + mixSession, st);
+assert.equal(allReady.orders.find(order => order._id === mixId).status, 'ready');
+await request('PATCH', '/api/orders/' + mixId + '/status', st, { status: 'completed' });
+const mixQuote = (await request('GET', '/api/payments/session/' + mixSession + '/quote', ct)).quote;
+const mixPaid = await request('POST', '/api/payments/session/' + mixSession + '/confirm', ct, {
+  method: 'cash', expectedAmount: mixQuote.amount,
+  cashReceived: mixQuote.amount, requestId: randomUUID()
+}, 201);
+assert.equal(mixPaid.autoClosed, true);
+
+const hcmDay = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+const monthly = hcmDay.slice(0, 7);
+const currentQuarter = Math.floor((Number(hcmDay.slice(5, 7)) - 1) / 3) + 1;
+const salesDay = await request('GET', '/api/admin/reports?period=day&date=' + hcmDay, at);
+const salesMonth = await request('GET', '/api/admin/reports?period=month&month=' + monthly, at);
+const salesQuarter = await request('GET', '/api/admin/reports?period=quarter&year=' + hcmDay.slice(0, 4) + '&quarter=' + currentQuarter, at);
+assert.ok(salesDay.summary.revenue >= mixQuote.amount);
+assert.ok(salesMonth.summary.revenue >= salesDay.summary.revenue);
+assert.ok(salesQuarter.summary.revenue >= salesMonth.summary.revenue);
+assert.equal(salesDay.period.timezone, 'Asia/Ho_Chi_Minh');
+await request('GET', '/api/admin/reports?period=day&date=2026-02-31', at, undefined, 400);
+await request('GET', '/api/admin/reports?period=month&month=2026-13', at, undefined, 400);
+await request('GET', '/api/admin/reports/export?period=day&date=' + hcmDay, st, undefined, 403);
+const exported = await fetch(root + '/api/admin/reports/export?period=day&date=' + hcmDay, {
+  headers: { Authorization: 'Bearer ' + at }
+});
+assert.equal(exported.status, 200);
+assert.match(exported.headers.get('content-type'), /text\/csv/);
+const csv = await exported.text();
+assert.ok(csv.includes('BÁO CÁO DOANH THU QUÁN ĂN'));
+assert.ok(csv.includes(mixOrder.order.orderCode));
+console.log('PASS: mixed kitchen/bar tickets stay separated; reports day/month/quarter and CSV export.');
+
 console.log('PASS: payment auto-returns tables, bank transfer with optional reference, receipt idempotency, waiter/kitchen/cashier, reservations.');
