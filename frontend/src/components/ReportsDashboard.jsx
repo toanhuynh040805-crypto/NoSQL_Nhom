@@ -146,3 +146,4 @@ export default function ReportsDashboard({ refreshKey }) {
       <p className="report-note">{data.note} Dữ liệu xuất file CSV gồm toàn bộ đơn đã thanh toán trong kỳ, không giới hạn ở 30 đơn hiển thị.</p>
     </>}
   </section>;
+}
