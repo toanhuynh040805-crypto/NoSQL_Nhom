@@ -10,6 +10,6 @@
     "build": "npm run build --prefix frontend",
     "restore:menu": "npm run restore:menu --prefix backend",
     "verify:databases": "npm run verify:databases --prefix backend",
-    "test:course": "node --test scripts/course-artifacts.test.mjs"
+    "test:course": "node --test scripts/course-artifacts.test.mjs scripts/report-period.test.mjs"
   }
 }
