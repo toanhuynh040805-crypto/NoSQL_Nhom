@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { selectSalesPeriod, csvCell, csvRow, localToday } from '../backend/src/services/salesReports.js';
 
-test('report defaults to today's date in Vietnam timezone, not UTC', () => {
+test('report defaults to the current Vietnam date, not UTC', () => {
   const now = new Date('2026-12-01T18:30:00.000Z');
   assert.equal(localToday(now), '2026-12-02');
   const range = selectSalesPeriod({}, now);
