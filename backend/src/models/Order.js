@@ -5,7 +5,9 @@ const orderItemSchema = new mongoose.Schema({
   name: { type: String, required: true },
   price: { type: Number, required: true, min: 0 },
   quantity: { type: Number, required: true, min: 1 },
-  note: { type: String, default: '' }
+  note: { type: String, default: '' },
+  station: { type: String, enum: ['kitchen', 'bar'] },
+  prepStatus: { type: String, enum: ['confirmed', 'preparing', 'ready'] }
 }, { _id: false });
 
 const orderSchema = new mongoose.Schema({
@@ -37,7 +39,7 @@ const orderSchema = new mongoose.Schema({
     status: String,
     changedAt: { type: Date, default: Date.now }
   }]
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
 
 orderSchema.index({ customer: 1, createdAt: -1 });
 orderSchema.index({ tableSession: 1, createdAt: 1 });

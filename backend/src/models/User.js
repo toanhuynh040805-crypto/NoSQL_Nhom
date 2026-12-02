@@ -5,7 +5,7 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   phone: { type: String, trim: true },
   passwordHash: { type: String, required: true, select: false },
-  role: { type: String, enum: ['customer', 'admin', 'staff', 'kitchen', 'cashier'], default: 'customer' },
+  role: { type: String, enum: ['customer', 'admin', 'staff', 'kitchen', 'bar', 'cashier'], default: 'customer' },
   isActive: { type: Boolean, default: true },
   loyaltyPoints: { type: Number, default: 0, min: 0 },
   favoriteFoods: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Food' }]

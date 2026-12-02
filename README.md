@@ -29,9 +29,9 @@ Source này là dự án độc lập. Dữ liệu minh họa và một số ả
 
 - Dashboard khách hàng, món ăn, đơn đang xử lý, bàn, đặt bàn và doanh thu ngày.
 - Quản lý đơn hàng, thanh toán, quy trình xác nhận → chế biến → sẵn sàng → hoàn thành.
-- **Tách quản lý Khách hàng và Nhân viên** thành hai mục độc lập trong Vận hành (chỉ quản trị viên). Khách hàng có số đơn, lịch đặt, tổng tiền đã thanh toán, điểm tích lũy; nhân viên có bộ phận, tạo tài khoản, sửa hồ sơ, khóa/mở khóa và phân quyền.
+- **Tách quản lý Khách hàng và Nhân viên** thành hai mục độc lập trong Vận hành (chỉ quản trị viên). Khách hàng có số đơn, lịch đặt, tổng tiền đã thanh toán, điểm tích lũy; nhân viên có bộ phận, tạo tài khoản, sửa hồ sơ, khóa/mở khóa và phân quyền (gồm bộ phận **Quầy nước**).
 - Quản lý món, ảnh món, danh mục, bàn, đặt bàn, khách hàng, nhân viên và phân quyền.
-- Quản lý khuyến mãi và báo cáo doanh thu/món bán chạy theo thời gian.
+- Quản lý khuyến mãi và **báo cáo doanh thu mặc định trong ngày, chọn ngày/tháng/quý**, biểu đồ, phương thức thanh toán; **xuất CSV mở bằng Excel hoặc In / Lưu PDF**.
 - Quản lý kho nguyên liệu, nhập/xuất kho và cảnh báo sắp hết hàng.
 - Màn hình bếp riêng, tự cập nhật danh sách món mỗi 10 giây.
 
@@ -105,7 +105,7 @@ Tài khoản mẫu sau khi seed:
 
 ## Điều hướng theo tài khoản nhân viên
 
-- Truy cập `/` sẽ đưa tài khoản **phục vụ** và **thu ngân** đến `/staff/tables`, tài khoản **bếp** đến `/kitchen`, tài khoản **quản lý** đến `/operations`.
+- Truy cập `/` sẽ đưa tài khoản **phục vụ** và **thu ngân** đến `/staff/tables`, tài khoản **bếp** đến `/kitchen`, tài khoản **quầy nước** đến `/bar`, tài khoản **quản lý** đến `/operations`.
 - Khách/khách chưa đăng nhập vẫn thấy thực đơn ở `/`; quản trị có thể xem thực đơn bằng đường dẫn `/menu`.
 - Nhân viên không còn thấy nút giỏ hàng/đặt món của khách trong thanh điều hướng. Thu ngân dùng sơ đồ bàn để thu tiền.
 

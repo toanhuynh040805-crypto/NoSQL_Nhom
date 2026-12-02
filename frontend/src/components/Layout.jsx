@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, ChefHat, ClipboardList, CookingPot, Heart, LayoutDashboard, LogIn, LogOut, ShoppingBag, Sparkles, Table2 } from 'lucide-react';
+import { Bell, CalendarDays, ChefHat, ClipboardList, CookingPot, Coffee, Heart, LayoutDashboard, LogIn, LogOut, ShoppingBag, Sparkles, Table2 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 import { getHomePath, showPublicMenu, showCustomerCart } from '../lib/roleHome.js';
@@ -18,6 +18,7 @@ export default function Layout({ children }) {
         {['admin', 'staff', 'cashier'].includes(user?.role) && <NavLink to="/staff/tables"><Table2 size={17} /> Sơ đồ bàn & order</NavLink>}
         {['admin', 'staff', 'cashier'].includes(user?.role) && <NavLink to="/operations"><LayoutDashboard size={17} /> Vận hành</NavLink>}
         {['admin', 'kitchen'].includes(user?.role) && <NavLink to="/kitchen"><CookingPot size={17} /> Bếp</NavLink>}
+        {['admin', 'bar'].includes(user?.role) && <NavLink to="/bar"><Coffee size={17} /> Quầy nước</NavLink>}
       </nav>
       <div className="header-actions">
         {user && <NavLink className="cart-link notification-link" to="/notifications"><Bell size={19} />{unreadNotifications > 0 && <b>{unreadNotifications}</b>}</NavLink>}

@@ -28,7 +28,8 @@ Tài liệu này tiếp nối `Tai_lieu_phan_tich_thiet_ke_so_bo_Website_dat_mon
 | Khách chưa đăng nhập | Không có token | Xem thực đơn, giỏ hàng tạm Redis |
 | Khách hàng | `customer` | Đăng ký/đăng nhập, giỏ, đặt món/đặt bàn, theo dõi, đánh giá, ưu đãi |
 | Nhân viên phục vụ | `staff` | Sơ đồ bàn, nhận bàn, giữ khóa 5 phút, gọi món, cập nhật đã phục vụ |
-| Nhân viên bếp | `kitchen` | Xem đơn, chuyển sang chế biến/sẵn sàng |
+| Nhân viên bếp | `kitchen` | Chỉ nhận món thuộc danh mục thức ăn, báo bắt đầu/xong theo từng dòng món |
+| Nhân viên quầy nước | `bar` | Chỉ nhận đồ uống, bia; pha chế và báo sẵn sàng theo từng dòng món |
 | Thu ngân | `cashier` | Xem bàn và hóa đơn, xác nhận tiền mặt/chuyển khoản, đóng phiên |
 | Quản lý | `admin` | Quản lý người dùng, món, danh mục, bàn, kho, khuyến mãi, thống kê, xem CSDL NoSQL |
 
@@ -57,7 +58,7 @@ Ký hiệu: **Đã có** = đã tìm thấy route/model và có thể kiểm th�
 | FR15 | Gọi món theo lượt tại bàn, ghi chú, ưu tiên lượt | Phục vụ | Đã có |
 | FR16 | Chỉnh số lượng/hủy dòng món trước khi bếp chế biến | Phục vụ | Đã có |
 | FR17 | Chuyển phiên sang bàn trống đủ sức chứa | Phục vụ | Đã có (bàn thường) |
-| FR18 | Xem danh sách và cập nhật tình trạng chế biến | Bếp | Đã có (polling 10 giây) |
+| FR18 | Xem danh sách và cập nhật tình trạng chế biến theo từng dòng món ở hai hàng đợi riêng | Bếp, Quầy nước | Đã có (polling 10 giây) |
 | FR19 | Xác nhận đã phục vụ | Phục vụ | Đã có |
 | FR20 | Tạm tính tiền tất cả đơn trong một phiên | Thu ngân | Đã có |
 | FR21 | Xác nhận nhận tiền mặt, tính tiền thừa, lưu phiếu thu | Thu ngân | Đã có |
@@ -69,6 +70,8 @@ Ký hiệu: **Đã có** = đã tìm thấy route/model và có thể kiểm th�
 | FR27 | Quản lý mã khuyến mãi | Quản lý | Đã có |
 | FR28 | Dashboard doanh thu và món bán chạy | Quản lý, thu ngân | Đã có cơ bản |
 | FR29 | Kiểm tra số dữ liệu đang lưu ở MongoDB/Redis/Neo4j | Quản lý | Đã bổ sung |
+| FR35 | Báo cáo doanh thu hôm nay, tùy chọn ngày/tháng/quý, xuất CSV và in/Lưu PDF | Quản lý, Thu ngân | Đã có |
+| FR36 | Phân luồng Bếp/Quầy nước theo `Category.type`, cập nhật từng món; đơn hỗn hợp cần cả hai bộ phận sẵn sàng | Bếp, Quầy nước, Phục vụ | Đã có |
 | FR30 | QR tại bàn dùng chung phiên với nhân viên | Khách, phục vụ | Chưa có |
 | FR31 | Tách/gộp bàn, ràng buộc thành viên | Phục vụ, quản lý | Chưa có |
 | FR32 | Quản lý ca/khu phụ trách và chấm công GPS | Nhân viên, quản lý | Chưa có |

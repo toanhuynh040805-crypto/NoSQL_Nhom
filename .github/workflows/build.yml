@@ -71,6 +71,8 @@ jobs:
           exit 1
       - name: Smoke test - waiter, kitchen, cashier, reservations
         run: node scripts/smoke-test.mjs
+      - name: Category management editing integration check
+        run: node scripts/category-management.integration.mjs
       - name: Report backend logs on failure
         if: failure()
         run: cat /tmp/nosql-api.log || true

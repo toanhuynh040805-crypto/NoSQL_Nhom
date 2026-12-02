@@ -3,7 +3,7 @@ import { BriefcaseBusiness, Search, UserPlus, UserRoundCheck, UserRoundX, X } fr
 import { api } from '../lib/api.js';
 
 const employeeRoles = {
-  admin: 'Quản lý', staff: 'Phục vụ', kitchen: 'Bếp', cashier: 'Thu ngân'
+  admin: 'Quản lý', staff: 'Phục vụ', kitchen: 'Bếp', bar: 'Quầy nước', cashier: 'Thu ngân'
 };
 const newEmployee = () => ({
   mode: 'create', fullName: '', email: '', phone: '', password: '', role: 'staff'
@@ -55,7 +55,7 @@ export default function EmployeeManagement({ data, user, action }) {
   };
 
   return <div className="directory-page">
-    <p className="directory-description">Quản lý tài khoản làm việc của bộ phận phục vụ, bếp, thu ngân và quản lý. Chỉ quản trị viên được tạo, chỉnh sửa hoặc khóa nhân viên.</p>
+    <p className="directory-description">Quản lý tài khoản làm việc của bộ phận phục vụ, bếp, quầy nước, thu ngân và quản lý. Chỉ quản trị viên được tạo, chỉnh sửa hoặc khóa nhân viên.</p>
     <div className="directory-stats">
       <article><BriefcaseBusiness/><span>Tổng nhân sự</span><strong>{summary.total ?? employees.length}</strong></article>
       <article><UserRoundCheck/><span>Đang hoạt động</span><strong>{summary.active ?? 0}</strong></article>

@@ -34,7 +34,8 @@ createRoot(document.getElementById('root')).render(
     <Route path="/orders" element={<OrdersPage/>}/>
     <Route path="/admin" element={<OperationsPage/>}/>
     <Route path="/operations" element={<OperationsPage/>}/>
-    <Route path="/kitchen" element={<KitchenPage/>}/>
+    <Route path="/kitchen" element={<KitchenPage station="kitchen"/>}/>
+    <Route path="/bar" element={<KitchenPage station="bar"/>}/>
     <Route path="/staff/tables" element={<StaffTablesPage/>}/>
     <Route path="/reservations" element={<ReservationsPage/>}/>
     <Route path="/favorites" element={<FavoritesPage/>}/>

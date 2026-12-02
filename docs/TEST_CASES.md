@@ -64,6 +64,13 @@
 | TC49 | Nhân viên | Đổi bộ phận và khóa tài khoản | Role và isActive đổi đúng, không xóa bản ghi | A |
 | TC50 | Phân quyền | Staff/khách gọi endpoint danh bạ quản trị | HTTP 403 | A |
 | TC51 | Bảo vệ tài khoản | Admin tự khóa chính mình hoặc đổi khách thành nhân viên qua API cũ | HTTP 409 | A |
+| TC52 | Quầy nước | Cùng đơn có món ăn và đồ uống | Bếp chỉ thấy món ăn, Quầy nước chỉ thấy đồ uống | A |
+| TC53 | Phân quyền | Quầy nước cập nhật dòng Bếp và ngược lại | HTTP 403 | A |
+| TC54 | Chế biến | Một bộ phận ready, bộ phận kia chưa xong | Không thể đánh dấu toàn bộ đơn đã phục vụ | A |
+| TC55 | Thu ngân | Hai bộ phận đã ready, phục vụ completed, thu tiền | Phiên tự đóng và trả bàn | A |
+| TC56 | Báo cáo | Chọn ngày/tháng/quý theo GMT+7 | Tổng doanh thu và số đơn paid đúng khoảng | A |
+| TC57 | Báo cáo | Xuất CSV từ dữ liệu thanh toán | File có BOM, ngày giờ, tổng tiền và chi tiết đơn | A |
+| TC58 | Báo cáo | Lưu PDF bằng hộp thoại in | Bố cục in chỉ hiển thị báo cáo, không có sidebar | M |
 
 **A không có nghĩa PASS ở mọi máy.** Cần đối chiếu log workflow của commit mới, ảnh chạy ứng dụng và report thực tế tại thời điểm nộp.
 
