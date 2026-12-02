@@ -11,6 +11,7 @@ import { Reservation } from '../models/Reservation.js';
 import { TableSession } from '../models/TableSession.js';
 import { User } from '../models/User.js';
 import { notifyRoles } from '../services/notifications.js';
+import { stationFromCategory, initializeItemStations } from '../services/orderStations.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = Router();
@@ -188,12 +189,15 @@ router.post('/sessions/:id/orders', requireRole('admin', 'staff'), asyncHandler(
 
   const availableFoods = await Food.find({
     _id: { $in: body.items.map(i => i.foodId) }, isAvailable: true
-  }).lean();
+  }).populate('category', 'type').lean();
   const foodById = new Map(availableFoods.map(food => [String(food._id), food]));
   const items = body.items.map(item => {
     const food = foodById.get(item.foodId);
     if (!food) throw new AppError(409, 'Một món đã hết hoặc không còn phục vụ');
-    return { food: food._id, name: food.name, price: food.price, quantity: item.quantity, note: item.note };
+    return {
+      food: food._id, name: food.name, price: food.price, quantity: item.quantity,
+      note: item.note, station: stationFromCategory(food.category?.type), prepStatus: 'confirmed'
+    };
   });
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
@@ -220,10 +224,10 @@ router.post('/sessions/:id/orders', requireRole('admin', 'staff'), asyncHandler(
   await Promise.allSettled([
     ...items.map(item => Food.updateOne({ _id: item.food }, { $inc: { soldCount: item.quantity } })),
     ...items.map(item => redis.zIncrBy('leaderboard:foods', item.quantity, String(item.food))),
-    notifyRoles(['admin', 'kitchen'], {
+    notifyRoles(['admin', ...new Set(items.map(item => item.station))], {
       type: 'order', title: 'Bàn ' + session.tableNumber + ' vừa gọi món',
       message: 'Đơn ' + order.orderCode + ' có ' + items.length + ' dòng món',
-      link: '/kitchen'
+      link: items.every(item => item.station === 'bar') ? '/bar' : '/kitchen'
     })
   ]);
   res.status(201).json({ order });
@@ -235,7 +239,10 @@ router.post('/sessions/:id/orders', requireRole('admin', 'staff'), asyncHandler(
 router.patch('/orders/:id/items/:index', requireRole('admin', 'staff'), asyncHandler(async (req, res) => {
   const order = await Order.findById(validId(req.params.id));
   if (!order || order.source !== 'staff' || !order.tableSession) throw new AppError(404, 'Không tìm thấy lượt gọi món của nhân viên');
-  if (order.status !== 'confirmed') throw new AppError(409, 'Bếp đã bắt đầu xử lý, không được thay đổi món');
+  if (!['confirmed', 'preparing'].includes(order.status)) {
+    throw new AppError(409, 'Đơn không còn cho phép điều chỉnh số lượng');
+  }
+  await initializeItemStations(order);
   const session = await getActiveSession(String(order.tableSession));
   if (session.paymentState === 'paid') throw new AppError(409, 'Bàn đã thanh toán');
   if (await redis.exists('payment:confirm:session:' + session._id)) throw new AppError(423, 'Thu ngân đang thanh toán');
@@ -246,6 +253,9 @@ router.patch('/orders/:id/items/:index', requireRole('admin', 'staff'), asyncHan
   const { quantity } = z.object({ quantity: z.coerce.number().int().min(0).max(99) }).parse(req.body);
   if (index >= order.items.length) throw new AppError(404, 'Không tìm thấy dòng món');
   const previous = order.items[index];
+  if (previous.prepStatus !== 'confirmed') {
+    throw new AppError(409, 'Bếp/Quầy nước đã nhận dòng món này, không thể sửa số lượng');
+  }
   const delta = quantity - previous.quantity;
   if (!delta) return res.json({ order });
   const updatedItems = order.items.map(item => item.toObject());
@@ -254,7 +264,7 @@ router.patch('/orders/:id/items/:index', requireRole('admin', 'staff'), asyncHan
   else if (!cancellingAll) updatedItems[index].quantity = quantity;
   const subtotal = cancellingAll ? 0 : updatedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const write = await Order.updateOne(
-    { _id: order._id, status: 'confirmed', __v: order.__v },
+    { _id: order._id, status: { $in: ['confirmed', 'preparing'] }, __v: order.__v },
     {
       $set: {
         ...(cancellingAll ? { status: 'cancelled' } : { items: updatedItems }),
