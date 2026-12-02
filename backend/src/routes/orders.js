@@ -36,13 +36,13 @@ router.post('/', requireAuth, asyncHandler(async (req, res) => {
   const cart = await readCart(owner);
   if (!cart.length) throw new AppError(400, 'Giỏ hàng đang trống');
 
-  const foods = await Food.find({ _id: { $in: cart.map(item => item.foodId) }, isAvailable: true }).populate('category', 'type');
+  const foods = await Food.find({ _id: { $in: cart.map(item => item.foodId) }, isAvailable: true }).populate('category', 'type slug');
   const foodMap = new Map(foods.map(food => [food.id, food]));
   const items = cart.map(cartItem => {
     const food = foodMap.get(cartItem.foodId);
     if (!food) throw new AppError(409, `Món ${cartItem.name} không còn phục vụ`);
     return { food: food._id, name: food.name, price: food.price, quantity: cartItem.quantity,
-      note: cartItem.note, station: stationFromCategory(food.category?.type), prepStatus: 'confirmed' };
+      note: cartItem.note, station: stationFromCategory(food.category?.type, food.category?.slug), prepStatus: 'confirmed' };
   });
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const { promotion, discountAmount } = await calculatePromotion(body.promotionCode, subtotal);
